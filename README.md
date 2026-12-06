@@ -58,5 +58,5 @@ The package was run end to end from a clean folder on the 20 flaws.cloud files a
 
 ## 5. Important notes (also stated in the thesis)
 * The real data have no attack labels. The 150 attackers are **injected** and were designed by the author; detection scores are comparisons between methods, not absolute figures.
-* The labelled supervised domain is **generated** (`gen_data.py`) because the IEEE DataPort file was not available. To use the original dataset, replace `build_S()` in `common.py` so that it returns the same table structure (actor-window features and the Low / Medium / High label).
+* The labelled supervised domain is **generated** (`gen_data.py`) from the IEEE description. To use the original dataset, replace `build_S()` in `common.py` so that it returns the same table structure (actor-window features and the Low / Medium / High label).
 * Actor = canonical identity + source IP address (see Ch. 3.2.3).
