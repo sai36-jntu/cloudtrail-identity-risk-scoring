@@ -1,11 +1,62 @@
-# Cloud Identity Risk Scoring from AWS CloudTrail Logs
+# Code for the thesis
+**Machine Learning-Based Cloud Identity Risk Assessment Through Behavioural Analysis of AWS Audit Logs**
+Katrapati Sai SreeHarsha, LJMU / upGrad
 
-Code for the M.Sc. thesis "Machine Learning-Based Cloud Identity Risk Assessment
-Through Behavioural Analysis of AWS Audit Logs" (Liverpool John Moores University).
-Author: Katrapati Sai SreeHarsha.
+These are the exact scripts that produced every number, table and figure in the thesis and the presentation.
 
-**Data note.** The real logs are the public flaws.cloud CloudTrail release
-(Piper, 2020), which has no attack labels; attacks are injected for evaluation.
-The labelled supervised domain is generated from the published description of the
-IEEE DataPort "Misconfiguration Detection Dataset for Cloud IAM and APIs", not the
-dataset itself. Read results as comparisons between methods.
+## 1. Setup
+```
+pip install -r requirements.txt
+```
+On Windows, if `tensorflow-cpu` cannot be installed, replace it by `tensorflow==2.21.0` in requirements.txt (the CPU build is enough; no GPU is used).
+* Python 3.12 was used. At least 4 GB of RAM is recommended (the full log is about 1.9 million events); no GPU is needed.
+* `figs_a.py` draws diagrams with Graphviz, so the Graphviz program itself must be installed (https://graphviz.org/download/) and on your PATH, in addition to the `graphviz` Python package.
+* The folder must contain exactly the 20 JSON files (the loader prints how many it found and warns if there are more, for example duplicate downloads). Put the 20 flaws.cloud files (`flaws_cloudtrail00.json` ... `flaws_cloudtrail19.json`) in a folder `data/flaws/` next to the `thesis_code` folder, or set the environment variable `FLAWS_PATH` to the folder that holds them. Optionally set `THESIS_HOME` to choose where `out/`, `figs/` and `data/` are created (default: the folder above `thesis_code`).
+
+Folder layout:
+```
+project/
+  data/flaws/   <- the 20 JSON files
+  thesis_code/  <- these scripts
+  out/          <- created: results (json / pkl)
+  figs/         <- created: all figures (png)
+```
+
+## 2. Run everything
+```
+cd thesis_code
+python run_all.py
+```
+About 30 to 40 minutes on one CPU core. All random seeds are fixed (42), so results should repeat; small differences are possible with other library versions or hardware.
+
+## 3. What each script does
+| Script | Purpose | Thesis part | Main outputs |
+|---|---|---|---|
+| `real_data.py` | Reads the CloudTrail JSON chunks (low-memory); injects the 150 labelled attackers into the real log | Ch. 3.2.3, 3.2.5 | (library) |
+| `gen_data.py` | Generator for the synthetic labelled domain (Low / Medium / High risk). Deterministic. | Ch. 3.2.2 | (library) |
+| `synthetic_domain.pkl` | The exact synthetic domain (features and labels) used for all thesis results; loaded automatically by `common.py` | Ch. 3.2.2, 5.3 | (data) |
+| `features.py` | The 13 behavioural features, entropy, escalation pattern, daily tensors | Ch. 3.2.4 | (library) |
+| `common.py` | Builds the real domain (features, windows, labels, chronological split) and the synthetic domain | Ch. 4 | `out/data.pkl`, `out/split.json` |
+| `models.py` | LSTM and CNN autoencoders, CNN and Transformer classifiers | Ch. 3.2.6, 3.2.7 | (library) |
+| `run_sup.py` | Supervised comparison (LR, RF, XGBoost, XGBoost-sequence, CNN, Transformer), grouped 5-fold CV, McNemar, bootstrap, SMOTE ablation | Ch. 5.3 (Tables 5.3, 5.4) | `out/sup.json` |
+| `run_unsup.py` | Isolation Forest, LSTM-AE, CNN-AE, One-Class SVM on the real logs; contamination sensitivity | Ch. 5.2 (Table 5.1) | `out/unsup.json` |
+| `fusion.py` | Shift diagnostics (PSI, KS, adversarial validation), CORAL, calibration, reliability gate, fusion pipelines F0 to F3 | Ch. 3.2.8, 3.2.9 | (library) |
+| `run_fusion.py` | Runs the shift diagnostics and the four fusion pipelines | Ch. 4.5, 5.4, 5.5 (Tables 4.3, 5.5, 5.6) | `out/fusion.json` |
+| `run_extra.py` | Rule-based baseline, ablation, weight sensitivity, SHAP, shift-intensity sweep, top-ranked genuine windows | Ch. 5.4 to 5.7 (Tables 5.2, 5.7) | `out/extra.json` |
+| `figs_a.py`, `figs_b.py` | All figures | all chapters | `figs/*.png` |
+| `nums.py` | Collects dataset statistics used in the text | Ch. 4 | (library) |
+| `load_all.py` | Optional: parses the 20 files once and caches them | | `data/real_all.pkl` |
+
+Run a single step on its own (for example `python run_unsup.py`) once `common.py` and `run_sup.py` have run. The order matters: `common.py`, then `run_sup.py`, then `run_unsup.py`, then `run_fusion.py`, then `run_extra.py`, then the figure scripts.
+
+## 4. Reproducibility check
+The package was run end to end from a clean folder on the 20 flaws.cloud files and compared with the thesis results:
+* `run_unsup.py`, `run_sup.py`, `run_fusion.py` and the rules / ablation / SHAP parts of `run_extra.py` reproduce the thesis values exactly.
+* `common.py` loads the shipped `synthetic_domain.pkl`. If you delete that file, the domain is regenerated by `build_S()`. The generator is deterministic from this version on (an earlier version iterated over a Python `set` of strings, whose order changes between runs, so regenerated data could differ slightly).
+* The shift-intensity sweep (Figure 5.8, Section 5.4) generates new synthetic data at each setting and therefore uses the deterministic generator; its values in the thesis are the ones this code produces (F0 AUC 0.879 to 0.938, AP 0.318 to 0.641; F3 AUC 0.924 to 0.958, AP 0.670 to 0.765).
+* Random seeds are fixed (42). Runs on different library versions or hardware may differ in the last decimal place.
+
+## 5. Important notes (also stated in the thesis)
+* The real data have no attack labels. The 150 attackers are **injected** and were designed by the author; detection scores are comparisons between methods, not absolute figures.
+* The labelled supervised domain is **generated** (`gen_data.py`) because the IEEE DataPort file was not available. To use the original dataset, replace `build_S()` in `common.py` so that it returns the same table structure (actor-window features and the Low / Medium / High label).
+* Actor = canonical identity + source IP address (see Ch. 3.2.3).
