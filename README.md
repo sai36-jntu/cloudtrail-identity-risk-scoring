@@ -1,6 +1,6 @@
 # Code for the thesis
 **Machine Learning-Based Cloud Identity Risk Assessment Through Behavioural Analysis of AWS Audit Logs**
-Katrapati Sai SreeHarsha, LJMU / upGrad
+Katrapati Sai SreeHarsha, LJMU
 
 These are the exact scripts that produced every number, table and figure in the thesis and the presentation.
 
